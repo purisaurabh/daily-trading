@@ -1,0 +1,71 @@
+{
+  "timezone": "Asia/Kolkata",
+  "utc_offset": "+05:30",
+  "dst": false,
+  "year": 2026,
+  "segment": "capital market cash equities",
+  "exchanges_using_this_calendar": ["NSE", "BSE"],
+  "exchange_note": "Holiday dates and the Muhurat session are taken from NSE capital-market circulars. This module uses that calendar for NSE and BSE cash equities. BSE publishes its own notices. If a later BSE notice differs, add a BSE override. Do not assume the sessions match.",
+  "sources": [
+    {
+      "id": "NSE/CMTR/71775",
+      "date": "2025-12-12",
+      "title": "Trading holidays for the calendar year 2026",
+      "url": "https://nsearchives.nseindia.com/content/circulars/CMTR71775.pdf"
+    },
+    {
+      "id": "NSE/CMTR/76941",
+      "date": "2026-10-19",
+      "title": "Muhurat Trading session on account of Diwali",
+      "url": "https://nsearchives.nseindia.com/content/circulars/CMTR76941.pdf"
+    }
+  ],
+  "regular_session": {
+    "open": "09:15",
+    "close": "15:30",
+    "opening_range_minutes": 15,
+    "no_new_entry_minutes_before_close": 45,
+    "flat_by_minutes_before_close": 10,
+    "hours_note": "Regular cash session is 09:15-15:30 Asia/Kolkata. The 15-minute opening range, the 14:45 no-new-entry time, and the 15:20 flat-by time are this module's risk policy for that regular session. They are not copied onto a special session."
+  },
+  "holidays": [
+    {"date": "2026-01-26", "weekday": "Monday", "name": "Republic Day", "source": "NSE/CMTR/71775"},
+    {"date": "2026-03-03", "weekday": "Tuesday", "name": "Holi", "source": "NSE/CMTR/71775"},
+    {"date": "2026-03-26", "weekday": "Thursday", "name": "Shri Ram Navami", "source": "NSE/CMTR/71775"},
+    {"date": "2026-03-31", "weekday": "Tuesday", "name": "Shri Mahavir Jayanti", "source": "NSE/CMTR/71775"},
+    {"date": "2026-04-03", "weekday": "Friday", "name": "Good Friday", "source": "NSE/CMTR/71775"},
+    {"date": "2026-04-14", "weekday": "Tuesday", "name": "Dr. Baba Saheb Ambedkar Jayanti", "source": "NSE/CMTR/71775"},
+    {"date": "2026-05-01", "weekday": "Friday", "name": "Maharashtra Day", "source": "NSE/CMTR/71775"},
+    {"date": "2026-05-28", "weekday": "Thursday", "name": "Bakri Id", "source": "NSE/CMTR/71775"},
+    {"date": "2026-06-26", "weekday": "Friday", "name": "Muharram", "source": "NSE/CMTR/71775"},
+    {"date": "2026-09-14", "weekday": "Monday", "name": "Ganesh Chaturthi", "source": "NSE/CMTR/71775"},
+    {"date": "2026-10-02", "weekday": "Friday", "name": "Mahatma Gandhi Jayanti", "source": "NSE/CMTR/71775"},
+    {"date": "2026-10-20", "weekday": "Tuesday", "name": "Dussehra", "source": "NSE/CMTR/71775"},
+    {"date": "2026-11-10", "weekday": "Tuesday", "name": "Diwali-Balipratipada", "source": "NSE/CMTR/71775"},
+    {"date": "2026-11-24", "weekday": "Tuesday", "name": "Prakash Gurpurb Sri Guru Nanak Dev", "source": "NSE/CMTR/71775"},
+    {"date": "2026-12-25", "weekday": "Friday", "name": "Christmas", "source": "NSE/CMTR/71775"}
+  ],
+  "weekend_observances": [
+    {"date": "2026-02-15", "weekday": "Sunday", "name": "Mahashivratri", "source": "NSE/CMTR/71775", "trading": false},
+    {"date": "2026-03-21", "weekday": "Saturday", "name": "Id-Ul-Fitr (Ramadan Eid)", "source": "NSE/CMTR/71775", "trading": false},
+    {"date": "2026-08-15", "weekday": "Saturday", "name": "Independence Day", "source": "NSE/CMTR/71775", "trading": false},
+    {"date": "2026-11-08", "weekday": "Sunday", "name": "Diwali Laxmi Pujan", "source": "NSE/CMTR/71775", "trading": "muhurat", "hours_circular": "NSE/CMTR/76941"}
+  ],
+  "special_sessions": [
+    {
+      "date": "2026-11-08",
+      "name": "Diwali Laxmi Pujan Muhurat",
+      "kind": "muhurat",
+      "source": "NSE/CMTR/76941",
+      "source_date": "2026-10-19",
+      "continuous_start": "14:20",
+      "continuous_end": "15:30",
+      "cas_continuous_end": "15:15",
+      "preopen_start": "14:05",
+      "preopen_end": "14:20",
+      "block_deal_start": "13:50",
+      "block_deal_end": "14:05",
+      "notes": "Sunday session notified by NSE/CMTR/76941. Continuous trading for non-CAS securities is 14:20-15:30. CAS securities end continuous trading at 15:15. Pre-open and block deal are not the continuous session. These hours are not the regular 09:15-15:30 session."
+    }
+  ]
+}

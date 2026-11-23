@@ -1,0 +1,9 @@
+{
+  "name": "example",
+  "note": "Edit this file or point config.watchlist at another JSON file. segment must be EQ. F&O is not implemented.",
+  "symbols": [
+    {"symbol": "RELIANCE", "exchange": "NSE", "segment": "EQ", "bse_code": "500325"},
+    {"symbol": "TCS", "exchange": "NSE", "segment": "EQ", "bse_code": "532540"},
+    {"symbol": "500325", "exchange": "BSE", "segment": "EQ"}
+  ]
+}

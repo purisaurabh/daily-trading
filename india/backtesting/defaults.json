@@ -1,0 +1,74 @@
+{
+  "portfolio": {
+    "initial_capital_inr": 50000,
+    "max_open_positions": 3,
+    "max_allocation_pct": 100
+  },
+  "strategies": {
+    "orb": {
+      "opening_range_minutes": 15,
+      "volume_confirmation": true,
+      "relative_volume_lookback": 20,
+      "relative_volume_min": 1.5,
+      "stop_mode": "range_low",
+      "stop_pct": null,
+      "stop_points": null,
+      "target_mode": "rr",
+      "target_rr": 2,
+      "target_pct": null,
+      "target_price": null
+    },
+    "vwap": {
+      "volume_confirmation": false,
+      "relative_volume_lookback": 20,
+      "relative_volume_min": 1.5,
+      "stop_mode": "pct",
+      "stop_pct": 0.5,
+      "stop_points": null,
+      "target_mode": "rr",
+      "target_rr": 2,
+      "target_pct": null,
+      "target_price": null,
+      "allow_daily_vwap": false
+    },
+    "ema_crossover": {
+      "fast": 9,
+      "slow": 21,
+      "stop_mode": "pct",
+      "stop_pct": 1,
+      "stop_points": null,
+      "target_mode": "rr",
+      "target_rr": 2,
+      "target_pct": null,
+      "target_price": null,
+      "max_hold_sessions": null
+    },
+    "rsi": {
+      "period": 14,
+      "oversold": 30,
+      "entry": 30,
+      "exit": 70,
+      "stop_mode": "pct",
+      "stop_pct": 1,
+      "stop_points": null,
+      "target_mode": "rr",
+      "target_rr": 2,
+      "target_pct": null,
+      "target_price": null,
+      "max_hold_sessions": null
+    },
+    "orb_vwap": {
+      "opening_range_minutes": 15,
+      "volume_confirmation": true,
+      "relative_volume_lookback": 20,
+      "relative_volume_min": 1.5,
+      "stop_mode": "range_low",
+      "stop_pct": null,
+      "stop_points": null,
+      "target_mode": "rr",
+      "target_rr": 2,
+      "target_pct": null,
+      "target_price": null
+    }
+  }
+}

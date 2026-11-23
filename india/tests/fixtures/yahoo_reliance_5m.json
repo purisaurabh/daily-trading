@@ -1,0 +1,30 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "INR",
+          "symbol": "RELIANCE.NS",
+          "exchangeName": "NSI",
+          "instrumentType": "EQUITY",
+          "exchangeTimezoneName": "Asia/Kolkata",
+          "delay": 0,
+          "dataGranularity": "5m"
+        },
+        "timestamp": [1795405500, 1795405800],
+        "indicators": {
+          "quote": [
+            {
+              "open": [100.0, 101.0],
+              "high": [102.0, null],
+              "low": [99.0, 100.0],
+              "close": [101.0, 102.0],
+              "volume": [1000, 1100]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

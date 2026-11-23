@@ -1,0 +1,22 @@
+{
+  "downloaded_on": "2026-11-23",
+  "source_site": "https://nsearchives.nseindia.com/content/indices/",
+  "files": {
+    "nifty50": {
+      "file": "nifty50.csv",
+      "remote_name": "ind_nifty50list.csv",
+      "url": "https://nsearchives.nseindia.com/content/indices/ind_nifty50list.csv"
+    },
+    "nifty_next50": {
+      "file": "niftynext50.csv",
+      "remote_name": "ind_niftynext50list.csv",
+      "url": "https://nsearchives.nseindia.com/content/indices/ind_niftynext50list.csv"
+    },
+    "nifty500": {
+      "file": "nifty500.csv",
+      "remote_name": "ind_nifty500list.csv",
+      "url": "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv"
+    }
+  },
+  "note": "Offline snapshots of the NSE Indices constituent files, saved on 2026-11-23. Constituents change at rebalance. The Nifty 500 file contained 501 symbols on this download. Refresh the CSVs from the source URLs when the index changes. Yahoo symbols are the NSE symbol plus .NS, or the same symbol plus .BO for BSE."
+}

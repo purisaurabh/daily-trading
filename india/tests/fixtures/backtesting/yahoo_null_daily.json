@@ -1,0 +1,28 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "INR",
+          "symbol": "RELIANCE.NS",
+          "exchangeTimezoneName": "Asia/Kolkata",
+          "delay": 0,
+          "dataGranularity": "1d"
+        },
+        "timestamp": [1767312000, 1767571200],
+        "indicators": {
+          "quote": [
+            {
+              "open": [100.0, 101.0],
+              "high": [102.0, 103.0],
+              "low": [99.0, 100.0],
+              "close": [null, 102.0],
+              "volume": [1000, 1100]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

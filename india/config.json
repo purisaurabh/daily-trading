@@ -1,0 +1,75 @@
+{
+  "paper": true,
+  "live_trading": false,
+  "allow_fno": false,
+  "currency": "INR",
+  "starting_capital_inr": 50000,
+  "timezone": "Asia/Kolkata",
+  "utc_offset": "+05:30",
+  "exchanges": ["NSE", "BSE"],
+  "segment": "EQ",
+  "styles": ["intraday", "swing"],
+  "default_style": "intraday",
+  "session": {
+    "regular_open": "09:15",
+    "regular_close": "15:30",
+    "opening_range": "09:15-09:30",
+    "no_new_entry": "14:45",
+    "flat_by": "15:20",
+    "note": "Clock times are Asia/Kolkata. no_new_entry and flat_by are risk policy for the regular session. Special sessions, including Muhurat, use their own published hours."
+  },
+  "risk": {
+    "max_loss_per_trade_inr": 500,
+    "max_daily_loss_inr": 1500,
+    "max_trades_per_day": 3,
+    "min_reward_risk": 1.5,
+    "allow_leverage": false,
+    "allow_margin": false,
+    "allow_short": false,
+    "whole_shares_only": true
+  },
+  "costs": {
+    "note": "Editable assumptions for paper P&L. They are not tax advice and are not a broker's current schedule. Verify before you treat the numbers as your real costs.",
+    "brokerage_inr_per_order": 20,
+    "brokerage_pct": 0,
+    "brokerage_cap_inr": 20,
+    "slippage_bps": 5,
+    "stt_intraday_sell_pct": 0.025,
+    "stt_delivery_pct": 0.1,
+    "exchange_txn_pct": 0.00297,
+    "sebi_pct": 0.0001,
+    "stamp_intraday_buy_pct": 0.003,
+    "stamp_delivery_buy_pct": 0.015,
+    "gst_pct_on_brokerage_exchange_sebi": 18
+  },
+  "data": {
+    "provider": "yahoo",
+    "live": false,
+    "delayed": true,
+    "max_age_seconds": {
+      "1m": 180,
+      "5m": 900
+    },
+    "yahoo_hosts": [
+      "query2.finance.yahoo.com",
+      "query1.finance.yahoo.com"
+    ]
+  },
+  "scanner": {
+    "relative_volume_lookback": 20,
+    "relative_volume_min": 1.5,
+    "volume_breakout_multiple": 2.0,
+    "momentum_lookback": 10,
+    "rsi_period": 14,
+    "ema_fast": 9,
+    "ema_slow": 21,
+    "swing_rsi_min": 40,
+    "swing_rsi_max": 70
+  },
+  "universes": ["nifty50", "nifty_next50", "nifty500"],
+  "watchlist": "india/watchlists/example.json",
+  "announcements": {
+    "sources": ["nse", "bse"],
+    "live": false
+  }
+}
