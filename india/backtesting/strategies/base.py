@@ -1,7 +1,37 @@
 """Shared long-only strategy helpers. Each strategy reads its own config object."""
 
+from decimal import Decimal
+from fractions import Fraction
+
+from india.backtesting.corporate_restatement import as_fraction
 from india.backtesting.data import INTERVAL_MINUTES, ORB_COARSE, ORB_NATIVE, DataError
 from india.scanner.indicators import relative_volume
+
+
+def range_midpoint(range_low, range_high):
+    """(low + high) / 2 without converting exact prices to float.
+
+    Fraction inputs stay Fraction. Decimal inputs stay Decimal. Integer pairs use
+    an exact Fraction half. Legacy float (and other) inputs keep float midpoints.
+    """
+    if isinstance(range_low, bool) or isinstance(range_high, bool):
+        raise TypeError("boolean is not a price")
+    if isinstance(range_low, Fraction) or isinstance(range_high, Fraction):
+        return (as_fraction(range_low) + as_fraction(range_high)) / 2
+    if isinstance(range_low, Decimal) or isinstance(range_high, Decimal):
+        def _to_decimal(value):
+            if isinstance(value, Decimal):
+                return value
+            if isinstance(value, int):
+                return Decimal(value)
+            if isinstance(value, float):
+                return Decimal(str(value))
+            return Decimal(str(value))
+
+        return (_to_decimal(range_low) + _to_decimal(range_high)) / Decimal(2)
+    if isinstance(range_low, int) and isinstance(range_high, int):
+        return Fraction(range_low + range_high, 2)
+    return (float(range_low) + float(range_high)) / 2.0
 
 
 def validate_strategy_interval(name, interval, config):
@@ -44,7 +74,7 @@ def stop_target_fields(config, range_low=None, range_high=None):
         if range_low is None or range_high is None:
             stop_value = None
         else:
-            stop_value = (float(range_low) + float(range_high)) / 2.0
+            stop_value = range_midpoint(range_low, range_high)
     elif mode == "points":
         stop_value = config.get("stop_points")
     elif mode == "price":

@@ -7,6 +7,10 @@ Charges are computed by the caller once per booked fill.
 
 from decimal import Decimal
 
+from india.backtesting.corporate_restatement import (
+    execution_level_quote,
+    market_fraction,
+)
 from india.risk.costs import PAISE, breakdown, inr, slipped_price
 
 
@@ -28,7 +32,9 @@ def resolve_stop_from_fill(fill, mode, value):
     if mode == "points":
         return inr(fill - inr(value))
     if mode in ("price", "range_low", "range_mid"):
-        return inr(value)
+        # Absolute levels from a restated pending signal may still be Fraction;
+        # settle to paisa when the entry fill is planned.
+        return execution_level_quote(value)
     raise RejectedOrder("unknown_stop_mode", {"stop_mode": mode})
 
 
@@ -46,7 +52,7 @@ def resolve_target_from_fill(fill, stop, mode, value):
     if mode == "pct":
         return inr(fill * (Decimal("1") + _decimal(value) / Decimal("100")))
     if mode == "price":
-        return inr(value)
+        return execution_level_quote(value)
     raise RejectedOrder("unknown_target_mode", {"target_mode": mode})
 
 
@@ -116,50 +122,62 @@ def plan_entry(quote, schedule, stop_mode, stop_value, target_mode, target_value
 def loss_from_fill(fill, stop, qty, style, schedule):
     """Loss if the stop fills. The buy price is the fill already in hand."""
     bps = schedule.get("slippage_bps", 0)
-    sell_fill = slipped_price(stop, "sell", bps)
-    buy_costs = breakdown("buy", qty, fill, style, schedule)["total"]
+    # Open-risk estimates settle Fraction bases to paisa for charge math only.
+    fill_px = execution_level_quote(fill) if not isinstance(fill, Decimal) else inr(fill)
+    stop_px = execution_level_quote(stop)
+    sell_fill = slipped_price(stop_px, "sell", bps)
+    buy_costs = breakdown("buy", qty, fill_px, style, schedule)["total"]
     sell_costs = breakdown("sell", qty, sell_fill, style, schedule)["total"]
-    basis = inr(fill * qty) + buy_costs
+    basis = inr(fill_px * qty) + buy_costs
     proceeds = inr(sell_fill * qty) - sell_costs
     loss = basis - proceeds
     return loss if loss > 0 else inr(0), buy_costs
 
 
 def exit_on_bar(bar, stop, target):
-    """Price touched inside one candle. The stop wins when both are touched."""
-    open_ = inr(bar.open)
-    high = inr(bar.high)
-    low = inr(bar.low)
-    stop = inr(stop)
-    target = inr(target)
-    stop_at_open = open_ <= stop
-    target_at_open = open_ >= target
-    stop_touch = low <= stop
-    target_touch = high >= target
+    """Price touched inside one candle. The stop wins when both are touched.
+
+    Comparisons use exact Fraction values (raw OHLC -> Fraction; restated levels
+    stay Fraction). Returned quotes are paisa execution prices for settlement.
+    """
+    open_f = market_fraction(bar.open)
+    high_f = market_fraction(bar.high)
+    low_f = market_fraction(bar.low)
+    stop_f = market_fraction(stop)
+    target_f = market_fraction(target)
+    open_quote = inr(bar.open)
+    stop_quote = execution_level_quote(stop)
+    target_quote = execution_level_quote(target)
+    stop_at_open = open_f <= stop_f
+    target_at_open = open_f >= target_f
+    stop_touch = low_f <= stop_f
+    target_touch = high_f >= target_f
     if stop_at_open and target_at_open:
-        return open_, "stop_and_target_same_bar_stop_first"
+        return open_quote, "stop_and_target_same_bar_stop_first"
     if stop_at_open:
-        return open_, "stop_gap"
+        return open_quote, "stop_gap"
     if target_at_open:
-        return target, "target_gap"
+        return target_quote, "target_gap"
     if stop_touch and target_touch:
-        return stop, "stop_and_target_same_bar_stop_first"
+        return stop_quote, "stop_and_target_same_bar_stop_first"
     if stop_touch:
-        return stop, "stop"
+        return stop_quote, "stop"
     if target_touch:
-        return target, "target"
+        return target_quote, "target"
     return None, None
 
 
 def market_exit_quote(bar, stop, target, reason):
     """An exit scheduled for this candle's open. A gap through the stop still stops."""
-    open_ = inr(bar.open)
-    stop = inr(stop)
-    target = inr(target)
-    if open_ <= stop and open_ >= target:
-        return open_, "stop_and_target_same_bar_stop_first"
-    if open_ <= stop:
-        return open_, "stop_gap"
-    if open_ >= target:
-        return target, "target_gap"
-    return open_, reason
+    open_f = market_fraction(bar.open)
+    stop_f = market_fraction(stop)
+    target_f = market_fraction(target)
+    open_quote = inr(bar.open)
+    target_quote = execution_level_quote(target)
+    if open_f <= stop_f and open_f >= target_f:
+        return open_quote, "stop_and_target_same_bar_stop_first"
+    if open_f <= stop_f:
+        return open_quote, "stop_gap"
+    if open_f >= target_f:
+        return target_quote, "target_gap"
+    return open_quote, reason

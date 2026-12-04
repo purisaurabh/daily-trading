@@ -10,10 +10,12 @@ A finished run can be profitable on the supplied candles and still be a poor gui
 
 1. Load candles for the requested symbols, interval, and dates.
 2. Record data defects before any strategy sees a bar. Missing, null, duplicate, and invalid bars are kept. They are not filled in.
-3. Walk each closed candle in time order. Symbols that share a timestamp are handled in symbol order.
+3. Walk each closed candle in time order. Books that share a timestamp are handled in `book_key` order (usually `security_id`). Shared cash and `max_open_positions` are applied sequentially, so an earlier key can win when both would otherwise fill.
 4. A signal is known at that candle's close. The earliest fill is the next candle's open, after slippage. If there is no next candle, the order is unfilled and no price is invented.
 5. Size whole shares from the fill, then reject the order if the stop, the target, the cash, or a risk limit fails.
 6. Write reports. Open positions stay open. They are not copied into the closed-trade list.
+
+On `historical_pit`, membership is resolved per session. Leaving the index blocks new entries that session; an already-open position is not force-flattened solely for that removal. Stops, targets, strategy exits, square-off, and max-holding still apply. Missing listings or prices still leave `complete` false. Delisting and suspension observations are informational: they do not by themselves end index membership, and they do not prove the name stays tradable.
 
 Each strategy has its own settings. `defaults.json` is the base. A `--config` JSON object overrides those keys. `--opening-range-interval` and `--allow-daily-vwap` override those two fields after that. Risk limits and costs come from `india/config.json`, not from the strategy file. Default research capital is ₹50,000, with at most 3 open positions and at most 100% of the starting capital allocated. Per-trade loss, daily loss, trades per day, and minimum reward:risk stay the values in `india/config.json` (₹500, ₹1,500, 3, and 1.5 unless you edit that file).
 
@@ -40,6 +42,8 @@ The calendar is the 2026 NSE holiday list, including the 8 November 2026 Muhurat
 Yahoo daily bars are timestamped at 00:00 UTC, which is 05:30 IST on the session date. The backtester maps them by that IST date. It does not require the clock to read 09:15. The price used is the daily open, high, low, or close. The execution clock written on a daily order is the session's published open. Intraday timestamps are the candle opens.
 
 Null OHLC stays a `null_ohlcv` defect with the original timestamp. It is not rewritten as a missing candle. The simulator never synthesizes a bar. `--allow-incomplete` may run on the valid bars only. `complete` stays false and every defect is still listed.
+
+Valid OHLC with volume zero is kept as a usable candle. Paper fills are not blocked by zero volume alone. Stage 3 HistoryStore quality may warn on a `zero_volume_run`; that warning does not invent volume and is not proof of executable liquidity.
 
 Yahoo's own intraday history is short: about 7 days for 1-minute bars and about 60 days for 5, 15, 30, and 60-minute bars. This package does not stitch or resample those series into a longer history.
 
@@ -86,7 +90,8 @@ Add `--allow-incomplete` to simulate the valid bars of a window that has defects
 
 The output directory contains:
 
-- `summary.json`: paper flags, `complete`, metrics, open positions, and the disclaimer.
+- `summary.json`: paper flags, `complete`, metrics, open positions, the disclaimer, and short reproducibility hash references.
+- `reproducibility.json`: versioned C.4 input/provenance manifest (schema, hashes, universe, price, adjusted, configuration, completion).
 - `trades.csv` and `trades.json`: closed trades only.
 - `equity_curve.csv`: cash, mark, and equity by timestamp.
 - `data_quality.json`: every defect and every expected calendar break.

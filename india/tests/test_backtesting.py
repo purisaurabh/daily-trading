@@ -25,7 +25,12 @@ from india.backtesting.execution import (  # noqa: E402
 )
 from india.backtesting.metrics import consecutive, max_drawdown  # noqa: E402
 from india.backtesting.portfolio import Portfolio  # noqa: E402
-from india.backtesting.reports import write_run  # noqa: E402
+from india.backtesting.reports import (  # noqa: E402
+    COMPARE_FIELDS,
+    comparison_row,
+    write_comparison,
+    write_run,
+)
 from india.backtesting.runner import make_portfolio, run_request, strategy_settings  # noqa: E402
 from india.backtesting.strategies import (  # noqa: E402
     EmaCrossoverStrategy,
@@ -36,6 +41,8 @@ from india.backtesting.strategies import (  # noqa: E402
     recovery_action,
     validate_strategy_interval,
 )
+from india.backtesting.strategies.base import range_midpoint, stop_target_fields  # noqa: E402
+from fractions import Fraction  # noqa: E402
 from india.backtesting.data import DataError  # noqa: E402
 from india.config import LiveTradingDisabled, enforce_paper, load_config  # noqa: E402
 from india.market.calendar import IST, session_on  # noqa: E402
@@ -290,6 +297,36 @@ class DataWindow(unittest.TestCase):
         self.assertTrue(any(item["kind"] == "invalid_ohlc" for item in invalid["defects"]))
         self.assertEqual(invalid["bars"], [])
 
+    def test_zero_volume_ohlc_remains_a_usable_candle(self):
+        """C.5.3: volume 0 is valid under assess_window; negative volume is not."""
+        day = dt.date(2026, 1, 5)
+        epoch = utc_midnight(day)
+        ts = _epoch_ist(epoch).replace(microsecond=0)
+        zero = assess_window(
+            "RELIANCE", "NSE", "1d", [
+                {
+                    "epoch": epoch, "ts": ts, "open": 10, "high": 11, "low": 9, "close": 10,
+                    "volume": 0, "null_fields": [],
+                },
+            ],
+            "2026-01-05", "2026-01-05", default_asof(day, day), "offline-fixture", ts.isoformat(),
+        )
+        self.assertTrue(zero["complete"], zero["defects"])
+        self.assertEqual(len(zero["bars"]), 1)
+        self.assertEqual(zero["bars"][0].volume, 0)
+        negative = assess_window(
+            "RELIANCE", "NSE", "1d", [
+                {
+                    "epoch": epoch, "ts": ts, "open": 10, "high": 11, "low": 9, "close": 10,
+                    "volume": -1, "null_fields": [],
+                },
+            ],
+            "2026-01-05", "2026-01-05", default_asof(day, day), "offline-fixture", ts.isoformat(),
+        )
+        self.assertFalse(negative["complete"])
+        self.assertTrue(any(item["kind"] == "invalid_ohlc" for item in negative["defects"]))
+        self.assertEqual(negative["bars"], [])
+
     def test_chart_url_period_does_not_replace_the_scanner_range_query(self):
         historical = chart_url("query1.finance.yahoo.com", "RELIANCE.NS", "5m", period1=100, period2=200)
         self.assertIn("period1=100", historical)
@@ -305,6 +342,61 @@ class DataWindow(unittest.TestCase):
                 "RELIANCE", "NSE", "1d", [], "2025-01-01", "2025-01-05",
                 dt.datetime(2025, 1, 5, 16, 0, tzinfo=IST), "offline-fixture", "x",
             )
+
+
+class RangeMidPrecision(unittest.TestCase):
+    """C.5.6: range_mid keeps exact arithmetic; formula stays (low + high) / 2."""
+
+    def test_integer_inputs_use_exact_half(self):
+        mid = range_midpoint(95, 110)
+        self.assertEqual(mid, Fraction(205, 2))
+        self.assertIsInstance(mid, Fraction)
+        fields = stop_target_fields({"stop_mode": "range_mid"}, 95, 110)
+        self.assertEqual(fields["stop_mode"], "range_mid")
+        self.assertEqual(fields["stop_value"], Fraction(205, 2))
+
+    def test_decimal_inputs_stay_decimal(self):
+        low = Decimal("95.10")
+        high = Decimal("110.30")
+        mid = range_midpoint(low, high)
+        self.assertIsInstance(mid, Decimal)
+        self.assertEqual(mid, Decimal("102.70"))
+        fields = stop_target_fields({"stop_mode": "range_mid"}, low, high)
+        self.assertEqual(fields["stop_value"], Decimal("102.70"))
+
+    def test_fraction_inputs_keep_exact_rational(self):
+        low = Fraction(1, 3)
+        high = Fraction(1, 1)
+        mid = range_midpoint(low, high)
+        self.assertEqual(mid, Fraction(2, 3))
+        self.assertNotEqual(mid, float(mid))
+        fields = stop_target_fields({"stop_mode": "range_mid"}, low, high)
+        self.assertEqual(fields["stop_value"], Fraction(2, 3))
+        # Mixed Fraction + int stays on the exact Fraction path.
+        self.assertEqual(range_midpoint(Fraction(1, 3), 1), Fraction(2, 3))
+
+    def test_float_inputs_remain_compatible(self):
+        mid = range_midpoint(95.0, 110.0)
+        self.assertIsInstance(mid, float)
+        self.assertEqual(mid, 102.5)
+        fields = stop_target_fields({"stop_mode": "range_mid"}, 95.0, 110.0)
+        self.assertEqual(fields["stop_value"], 102.5)
+
+    def test_range_mid_formula_and_missing_bounds(self):
+        self.assertEqual(range_midpoint(90, 100), Fraction(95, 1))
+        self.assertEqual(
+            stop_target_fields({"stop_mode": "range_mid"}, 90, 100)["stop_value"],
+            Fraction(95, 1),
+        )
+        missing = stop_target_fields({"stop_mode": "range_mid"}, 90, None)
+        self.assertIsNone(missing["stop_value"])
+        missing_low = stop_target_fields({"stop_mode": "range_mid"}, None, 100)
+        self.assertIsNone(missing_low["stop_value"])
+
+    def test_range_low_mode_unchanged(self):
+        fields = stop_target_fields({"stop_mode": "range_low"}, Fraction(99, 1), Fraction(110, 1))
+        self.assertEqual(fields["stop_mode"], "range_low")
+        self.assertEqual(fields["stop_value"], Fraction(99, 1))
 
 
 class SignalRules(unittest.TestCase):
@@ -667,10 +759,115 @@ class SessionSimulation(unittest.TestCase):
             ])
             self.assertIn(code, (0, 2))
             self.assertTrue(os.path.isfile(os.path.join(folder, "data_quality.json")))
+            self.assertTrue(os.path.isfile(os.path.join(folder, "reproducibility.json")))
             with open(os.path.join(folder, "summary.json"), encoding="utf-8") as handle:
                 summary = json.load(handle)
             self.assertFalse(summary["order_sent"] if "order_sent" in summary else False)
             self.assertFalse(summary["live_trading"])
+            self.assertTrue(summary.get("input_manifest_hash"))
+            self.assertEqual(summary.get("reproducibility_file"), "reproducibility.json")
+        finally:
+            shutil.rmtree(folder)
+
+
+class ComparisonReporting(unittest.TestCase):
+    """C.5.4: comparison rows expose universe_mode without changing hashes."""
+
+    def _base_result(self, **overrides):
+        result = {
+            "strategy": "ema_crossover",
+            "start": "2026-01-05",
+            "end": "2026-01-09",
+            "interval": "1d",
+            "style": "swing",
+            "complete": True,
+            "metrics": {
+                "total_trades": 0,
+                "net_win_rate": None,
+                "gross_profit": "0.00",
+                "gross_loss": "0.00",
+                "realized_net_profit": "0.00",
+                "total_charges": "0.00",
+                "unrealized_pnl": "0.00",
+                "total_equity_change": "0.00",
+                "net_profit_factor": None,
+                "max_drawdown_inr": "0.00",
+                "max_drawdown_pct": "0",
+                "final_capital": "50000.00",
+            },
+            "open_positions": [],
+            "error": None,
+            "paper": True,
+            "live_trading": False,
+            "order_sent": False,
+        }
+        result.update(overrides)
+        return result
+
+    def test_comparison_row_includes_historical_pit_universe_mode(self):
+        result = self._base_result(universe_mode="historical_pit")
+        row = comparison_row(result, "syn-index")
+        self.assertEqual(row["universe_mode"], "historical_pit")
+        self.assertEqual(row["universe"], "syn-index")
+        self.assertEqual(row["universe_mode"], result["universe_mode"])
+
+    def test_comparison_row_includes_current_snapshot_universe_mode(self):
+        result = self._base_result(universe_mode="current_snapshot")
+        row = comparison_row(result, "nifty50")
+        self.assertEqual(row["universe_mode"], "current_snapshot")
+        self.assertEqual(row["universe_mode"], result["universe_mode"])
+
+    def test_comparison_row_includes_explicit_universe_mode(self):
+        result = self._base_result(universe_mode="explicit")
+        row = comparison_row(result, "RELIANCE")
+        self.assertEqual(row["universe_mode"], "explicit")
+        self.assertEqual(row["universe_mode"], result["universe_mode"])
+
+    def test_comparison_row_missing_universe_mode_is_none(self):
+        result = self._base_result()
+        self.assertNotIn("universe_mode", result)
+        row = comparison_row(result, "RELIANCE")
+        self.assertIsNone(row["universe_mode"])
+        result_null = self._base_result(universe_mode=None)
+        self.assertIsNone(comparison_row(result_null, "RELIANCE")["universe_mode"])
+
+    def test_comparison_row_reads_universe_mode_from_manifest_when_result_omits_it(self):
+        result = self._base_result(reproducibility={
+            "run": {"universe_mode": "historical_pit"},
+            "universe": {"universe_mode": "historical_pit"},
+        })
+        self.assertNotIn("universe_mode", result)
+        row = comparison_row(result, "syn-index")
+        self.assertEqual(row["universe_mode"], "historical_pit")
+        self.assertEqual(
+            row["universe_mode"],
+            result["reproducibility"]["run"]["universe_mode"],
+        )
+
+    def test_write_comparison_persists_universe_mode_field(self):
+        folder = tempfile.mkdtemp()
+        try:
+            rows = [
+                comparison_row(self._base_result(universe_mode="explicit"), "AAA"),
+                comparison_row(self._base_result(universe_mode="current_snapshot"), "nifty50"),
+                comparison_row(self._base_result(universe_mode="historical_pit"), "syn-index"),
+                comparison_row(self._base_result(), "missing"),
+            ]
+            write_comparison(folder, rows)
+            with open(os.path.join(folder, "comparison.json"), encoding="utf-8") as handle:
+                saved = json.load(handle)
+            self.assertEqual(
+                [row["universe_mode"] for row in saved],
+                ["explicit", "current_snapshot", "historical_pit", None],
+            )
+            self.assertIn("universe_mode", COMPARE_FIELDS)
+            with open(os.path.join(folder, "comparison.csv"), encoding="utf-8") as handle:
+                header = handle.readline().strip().split(",")
+            self.assertIn("universe_mode", header)
+            self.assertEqual(
+                header.index("universe_mode"),
+                header.index("universe") + 1,
+            )
         finally:
             shutil.rmtree(folder)
 

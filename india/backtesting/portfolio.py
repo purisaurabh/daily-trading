@@ -4,6 +4,13 @@ Each strategy run constructs its own Portfolio. Cash moves by one stored
 entry total and, later, one stored exit total.
 """
 
+from fractions import Fraction
+
+from india.backtesting.corporate_restatement import (
+    as_fraction,
+    exact_pnl_text,
+    money_text,
+)
 from india.risk.costs import as_strings, breakdown, inr, slipped_price
 from india.backtesting.execution import RejectedOrder, loss_from_fill, plan_entry
 
@@ -173,9 +180,22 @@ class Portfolio(object):
         self.charge_applications["sell"] += 1
         proceeds = inr(fill * qty) - costs["total"]
         self.cash = inr(self.cash + proceeds)
-        gross = inr((fill - position["entry_fill"]) * qty)
-        charges = inr(position["entry_costs"] + costs["total"])
-        net = inr(gross - charges)
+        entry = position["entry_fill"]
+        # Exact gross when entry basis is Fraction (C.3.1); paisa Decimal otherwise.
+        if isinstance(entry, Fraction) or isinstance(fill, Fraction):
+            gross_exact = (as_fraction(fill) - as_fraction(entry)) * Fraction(qty)
+            charges = inr(position["entry_costs"] + costs["total"])
+            net_exact = gross_exact - as_fraction(charges)
+            gross_text = exact_pnl_text(gross_exact)
+            net_text = exact_pnl_text(net_exact)
+            rr_text = money_text(position["actual_reward_risk"])
+        else:
+            gross = inr((fill - entry) * qty)
+            charges = inr(position["entry_costs"] + costs["total"])
+            net = inr(gross - charges)
+            gross_text = format(gross, "f")
+            net_text = format(net, "f")
+            rr_text = format(position["actual_reward_risk"], "f")
         exit_slippage = inr(abs(quote - fill) * qty)
         trade = {
             "id": position["id"],
@@ -185,8 +205,8 @@ class Portfolio(object):
             "side": "long",
             "status": "closed",
             "qty": qty,
-            "entry_quote": format(position["entry_quote"], "f"),
-            "entry_fill": format(position["entry_fill"], "f"),
+            "entry_quote": money_text(position["entry_quote"]),
+            "entry_fill": money_text(position["entry_fill"]),
             "entry_costs": format(position["entry_costs"], "f"),
             "entry_time": position["entry_time"],
             "entry_session": position["entry_session"],
@@ -197,13 +217,13 @@ class Portfolio(object):
             "exit_time": when,
             "exit_session": session_day,
             "exit_reason": reason,
-            "stop": format(position["stop"], "f"),
-            "target": format(position["target"], "f"),
-            "gross_pnl": format(gross, "f"),
+            "stop": money_text(position["stop"]),
+            "target": money_text(position["target"]),
+            "gross_pnl": gross_text,
             "charges": format(charges, "f"),
-            "net_pnl": format(net, "f"),
+            "net_pnl": net_text,
             "slippage_inr": format(inr(position["entry_slippage"] + exit_slippage), "f"),
-            "actual_reward_risk": format(position["actual_reward_risk"], "f"),
+            "actual_reward_risk": rr_text,
             "paper": True,
             "order_sent": False,
         }

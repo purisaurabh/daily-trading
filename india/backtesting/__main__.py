@@ -12,6 +12,7 @@ from india.backtesting.reports import comparison_row, write_comparison, write_ru
 from india.backtesting.robustness import sensitivity, split_ranges
 from india.backtesting.runner import load_frames, make_portfolio, resolve_symbols, run_frames, run_request, strategy_settings
 from india.backtesting.strategies import STRATEGIES
+from india.backtesting.universe_source import UniverseError, resolve_run_universe
 from india.config import load_config
 from india.market.calendar import IST
 
@@ -60,6 +61,18 @@ def _add_common(parser, dates_required=True):
     parser.add_argument("--symbol")
     parser.add_argument("--universe", choices=["nifty50", "nifty_next50", "nifty500"])
     parser.add_argument("--watchlist")
+    parser.add_argument(
+        "--universe-mode",
+        choices=["explicit", "current_snapshot", "historical_pit"],
+        help="explicit=symbol/watchlist; current_snapshot=CSV (non-historical); historical_pit=Stage 5",
+    )
+    parser.add_argument("--index-id", help="Stage 5 index_id for historical_pit mode")
+    parser.add_argument(
+        "--membership-visibility-mode",
+        choices=["session_date", "timestamp"],
+        default=None,
+        help="visibility mode for historical_pit (default session_date)",
+    )
     parser.add_argument("--exchange", default="NSE")
     parser.add_argument("--start", required=dates_required)
     parser.add_argument("--end", required=dates_required)
@@ -73,41 +86,62 @@ def _add_common(parser, dates_required=True):
 
 
 def _spec_from_args(args, strategy):
-    entries = resolve_symbols(args.symbol, args.exchange, args.universe, args.watchlist)
     overrides = _load_json(args.config) if args.config else None
-    return {
+    spec = {
         "strategy": strategy,
         "symbol": args.symbol,
         "universe": args.universe,
         "watchlist": args.watchlist,
+        "universe_mode": getattr(args, "universe_mode", None),
+        "index_id": getattr(args, "index_id", None),
+        "membership_visibility_mode": getattr(args, "membership_visibility_mode", None),
         "exchange": args.exchange,
         "start": args.start,
         "end": args.end,
         "interval": args.interval,
         "style": args.style,
         "capital": args.capital,
-        "offline": _offline_map(args.offline, entries, args.interval),
         "allow_incomplete": args.allow_incomplete,
         "strategy_config": overrides,
         "now": dt.datetime.now(IST),
     }
+    # Resolve entries first so offline maps bind to published listings / book keys.
+    try:
+        prepared = resolve_run_universe(
+            spec, parse_date(args.start), parse_date(args.end), interval=args.interval,
+        )
+        spec["offline"] = _offline_map(args.offline, prepared["entries"], args.interval)
+    except UniverseError:
+        spec["offline"] = None
+    return spec
 
 
-def _print(result):
+def _print(result, directory=None):
     metrics = result.get("metrics") or {}
-    print(json.dumps({
+    repro_file = result.get("reproducibility_file")
+    if repro_file is None and directory:
+        repro_file = os.path.join(directory, "reproducibility.json")
+    payload = {
         "paper": True,
         "live_trading": False,
         "order_sent": False,
         "complete": result.get("complete"),
+        "simulation_halted": bool(result.get("simulation_halted")),
         "strategy": result.get("strategy"),
+        "universe_mode": result.get("universe_mode"),
+        "historical": result.get("historical"),
+        "universe_note": result.get("universe_note"),
+        "index_id": result.get("index_id"),
         "error": result.get("error"),
+        "input_manifest_hash": result.get("input_manifest_hash"),
+        "reproducibility_file": repro_file,
         "total_trades": metrics.get("total_trades"),
         "realized_net_profit": metrics.get("realized_net_profit"),
         "total_equity_change": metrics.get("total_equity_change"),
         "open_positions": len(result.get("open_positions") or []),
         "disclaimer": result.get("disclaimer"),
-    }, indent=2))
+    }
+    print(json.dumps(payload, indent=2))
 
 
 def main(argv=None):
@@ -168,7 +202,7 @@ def main(argv=None):
             with open(os.path.join(directory, "benchmark.json"), "w", encoding="utf-8") as handle:
                 json.dump(bench, handle, indent=2)
                 handle.write("\n")
-        _print(result)
+        _print(result, directory=directory)
         print(directory)
         return 0 if result["complete"] else 2
     if args.command == "compare":

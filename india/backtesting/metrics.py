@@ -5,12 +5,25 @@ Realized net profit uses closed trades only. Open positions stay open.
 """
 
 from decimal import Decimal
+from fractions import Fraction
 
+from india.backtesting.corporate_restatement import as_fraction, money_text
 from india.risk.costs import inr
 
 
 def _money(value):
     return format(inr(value), "f")
+
+
+def _parse_money(value):
+    """Parse a stored money field (paisa decimal or rational text) to Decimal via inr."""
+    number = as_fraction(value)
+    return inr(Decimal(number.numerator) / Decimal(number.denominator))
+
+
+def _entry_notional(entry_fill, qty):
+    number = as_fraction(entry_fill) * Fraction(int(qty))
+    return inr(Decimal(number.numerator) / Decimal(number.denominator))
 
 
 def _ratio(numerator, denominator):
@@ -40,7 +53,7 @@ def consecutive(trades):
     best_wins = 0
     best_losses = 0
     for trade in trades:
-        net = inr(trade["net_pnl"])
+        net = _parse_money(trade["net_pnl"])
         if net > 0:
             wins += 1
             losses = 0
@@ -74,12 +87,12 @@ def summarize(portfolio, equity_curve, mark_prices):
     hold_sum = 0.0
     exposure = inr(0)
     for trade in closed:
-        gross = inr(trade["gross_pnl"])
-        net = inr(trade["net_pnl"])
+        gross = _parse_money(trade["gross_pnl"])
+        net = _parse_money(trade["net_pnl"])
         realized += net
         slippage += inr(trade["slippage_inr"])
-        exposure += inr(trade["entry_fill"]) * int(trade["qty"])
-        rr_sum += Decimal(trade["actual_reward_risk"])
+        exposure += _entry_notional(trade["entry_fill"], trade["qty"])
+        rr_sum += Decimal(str(trade["actual_reward_risk"]))
         rr_count += 1
         hold_sum += holding_minutes(trade)
         if gross > 0:
@@ -106,14 +119,15 @@ def summarize(portfolio, equity_curve, mark_prices):
     for symbol, position in sorted(portfolio.positions.items()):
         mark = inr(mark_prices[symbol])
         qty = int(position["qty"])
-        price_pnl = inr((mark - position["entry_fill"]) * qty)
+        price_pnl_exact = (as_fraction(mark) - as_fraction(position["entry_fill"])) * Fraction(qty)
+        price_pnl = inr(Decimal(price_pnl_exact.numerator) / Decimal(price_pnl_exact.denominator))
         unrealized += price_pnl
         open_charges += inr(position["entry_costs"])
-        exposure += inr(position["entry_fill"]) * qty
+        exposure += _entry_notional(position["entry_fill"], qty)
         label = "flat"
-        if price_pnl > 0:
+        if price_pnl_exact > 0:
             label = "unrealized_gain"
-        elif price_pnl < 0:
+        elif price_pnl_exact < 0:
             label = "unrealized_loss"
         open_positions.append({
             "id": position["id"],
@@ -122,13 +136,13 @@ def summarize(portfolio, equity_curve, mark_prices):
             "status": "open",
             "qty": qty,
             "entry_time": position["entry_time"],
-            "entry_quote": format(position["entry_quote"], "f"),
-            "entry_fill": format(position["entry_fill"], "f"),
+            "entry_quote": money_text(position["entry_quote"]),
+            "entry_fill": money_text(position["entry_fill"]),
             "entry_charges": format(position["entry_costs"], "f"),
-            "stop": format(position["stop"], "f"),
-            "target": format(position["target"], "f"),
+            "stop": money_text(position["stop"]),
+            "target": money_text(position["target"]),
             "mark": format(mark, "f"),
-            "unrealized_pnl": format(price_pnl, "f"),
+            "unrealized_pnl": money_text(price_pnl_exact),
             "unrealized": label,
             "paper": True,
             "order_sent": False,

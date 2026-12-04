@@ -1,0 +1,9 @@
+{
+  "schema_version": "history-schema-2",
+  "normalizer_version": "normalizer-1",
+  "corporate_action_methodology_version": "corporate-actions-v0-not-applied",
+  "membership_version": "membership-v0-no-point-in-time-records",
+  "zero_volume_run": 3,
+  "discontinuity_pct": "20",
+  "note": "zero_volume_run and discontinuity_pct are warning thresholds. They do not decide blocking defects. Caller chooses the store directory. This file does not permit Yahoo archiving, NSE downloads, or live trading."
+}
